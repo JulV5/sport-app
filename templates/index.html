@@ -1,0 +1,807 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a2e1a">
+  <title>Olahraga Harian</title>
+  <link rel="manifest" href="/static/manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icon-192.png">
+  <link rel="apple-touch-icon" href="/static/icon-192.png">
+  <style>
+    :root {
+      --bg: #f7fff2;
+      --bg-accent: #e9ffd8;
+      --card: #ffffff;
+      --text: #3c3c3c;
+      --muted: #777777;
+      --green: #58cc02;
+      --green-dark: #46a302;
+      --green-shadow: #46a302;
+      --green-soft: #eaf9d9;
+      --gold: #ffc800;
+      --gold-soft: #fff8d6;
+      --orange: #ff9600;
+      --orange-soft: #fff1db;
+      --border: #e5e5e5;
+      --shadow: 0 8px 0 rgba(0,0,0,0.04), 0 10px 24px rgba(60,60,60,0.06);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Nunito", "Segoe UI Rounded", "Arial Rounded MT Bold", "Trebuchet MS", system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at top left, #ffffff 0%, transparent 35%),
+        linear-gradient(180deg, var(--bg-accent) 0%, var(--bg) 100%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow-x: hidden;
+    }
+
+    .app {
+      width: 100%;
+      max-width: 620px;
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: 28px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .top {
+      margin-bottom: 22px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .mascot {
+      width: 52px;
+      height: 52px;
+      border-radius: 16px;
+      background: #eaffd5;
+      border: 2px solid #cdeca8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      flex-shrink: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 30px;
+      line-height: 1.1;
+      color: #3c3c3c;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: 15px;
+      font-weight: 600;
+    }
+
+    .date-pill {
+      background: #f5f5f5;
+      border: 2px solid #ebebeb;
+      color: #777;
+      padding: 8px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .progress-card {
+      background: #fbfbfb;
+      border: 2px solid #efefef;
+      border-radius: 18px;
+      padding: 14px 16px;
+    }
+
+    .progress-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      font-weight: 800;
+      font-size: 15px;
+    }
+
+    .progress-label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #4b4b4b;
+    }
+
+    .progress-percent {
+      color: var(--green-dark);
+      font-size: 15px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 18px;
+      background: #e8e8e8;
+      border-radius: 999px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.06);
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: {{ 100 if done_today else 0 }}%;
+      background: linear-gradient(180deg, #7ee000 0%, var(--green) 100%);
+      border-radius: 999px;
+      position: relative;
+      transition: width 0.6s ease;
+      min-width: 0;
+    }
+
+    .progress-fill::after {
+      content: "";
+      position: absolute;
+      left: 10px;
+      right: 10px;
+      top: 4px;
+      height: 4px;
+      background: rgba(255,255,255,0.35);
+      border-radius: 999px;
+    }
+
+    .progress-hint {
+      margin: 10px 2px 0;
+      font-size: 13px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .section-title {
+      font-size: 15px;
+      color: #6b6b6b;
+      margin: 0 0 12px;
+      font-weight: 800;
+      letter-spacing: 0.01em;
+    }
+
+    .workout-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: grid;
+      gap: 12px;
+    }
+
+    .workout-card {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 16px;
+      border: 2px solid #ececec;
+      border-radius: 20px;
+      background: #ffffff;
+      box-shadow: 0 3px 0 #f0f0f0;
+    }
+
+    .workout-icon {
+      width: 58px;
+      height: 58px;
+      border-radius: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 30px;
+      flex-shrink: 0;
+      border: 2px solid transparent;
+    }
+
+    .workout-icon.squat {
+      background: #eaf7ff;
+      border-color: #cfeaff;
+    }
+
+    .workout-icon.pushup {
+      background: #fff3e0;
+      border-color: #ffe1b3;
+    }
+
+    .workout-icon.plank {
+      background: #eef6ff;
+      border-color: #d7e9ff;
+    }
+
+    .workout-icon.jumping {
+      background: #f3ecff;
+      border-color: #e3d4ff;
+    }
+
+    .workout-icon.lunges {
+      background: #eefcf5;
+      border-color: #d2f1e2;
+    }
+
+    .workout-icon.situp {
+      background: #fff4ec;
+      border-color: #ffdccc;
+    }
+
+    .workout-icon.burpee {
+      background: #fffbe6;
+      border-color: #f6e9a8;
+    }
+
+    .workout-icon.stretching {
+      background: #edf9ef;
+      border-color: #cfead4;
+    }
+
+    .workout-icon.default {
+      background: #f1f8e9;
+      border-color: #dcedc8;
+    }
+
+    .workout-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .workout-name {
+      font-size: 18px;
+      font-weight: 800;
+      color: #4b4b4b;
+      margin: 0 0 4px;
+      text-transform: capitalize;
+    }
+
+    .workout-meta {
+      margin: 0;
+      color: #8a8a8a;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .workout-amount {
+      text-align: right;
+      padding-left: 10px;
+    }
+
+    .workout-number {
+      display: block;
+      font-size: 32px;
+      line-height: 1;
+      font-weight: 900;
+      color: #58a700;
+      letter-spacing: -0.02em;
+    }
+
+    .workout-unit {
+      display: block;
+      margin-top: 4px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #8a8a8a;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .action-area {
+      margin: 22px 0;
+    }
+
+    .complete-form {
+      margin: 0;
+    }
+
+    .btn-complete {
+      width: 100%;
+      border: 0;
+      border-radius: 18px;
+      padding: 18px 20px;
+      background: var(--green);
+      color: #ffffff;
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+      cursor: pointer;
+      box-shadow: 0 6px 0 var(--green-shadow);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.15s ease;
+      font-family: inherit;
+      position: relative;
+    }
+
+    .btn-complete:hover {
+      filter: brightness(1.02);
+    }
+
+    .btn-complete:active,
+    .btn-complete.pop {
+      transform: translateY(4px) scale(0.99);
+      box-shadow: 0 2px 0 var(--green-shadow);
+    }
+
+    .btn-complete:focus-visible {
+      outline: 3px solid #b8f28b;
+      outline-offset: 3px;
+    }
+
+    .done-card {
+      padding: 18px 18px;
+      border-radius: 20px;
+      background: #efffe0;
+      color: #3f8f00;
+      border: 2px solid #bfe98f;
+      font-weight: 800;
+      text-align: center;
+      box-shadow: 0 4px 0 #d9f2bf;
+      font-size: 18px;
+      line-height: 1.4;
+    }
+
+    .done-card .done-sub {
+      display: block;
+      margin-top: 4px;
+      font-size: 14px;
+      color: #5a9a2a;
+      font-weight: 700;
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .stat-card {
+      border-radius: 22px;
+      padding: 18px 16px;
+      border: 2px solid transparent;
+      min-width: 0;
+    }
+
+    .stat-card.streak {
+      background: var(--orange-soft);
+      border-color: #ffd8a8;
+    }
+
+    .stat-card.xp {
+      background: var(--gold-soft);
+      border-color: #ffe58a;
+    }
+
+    .stat-top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .stat-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      background: rgba(255,255,255,0.7);
+      flex-shrink: 0;
+    }
+
+    .stat-label {
+      color: #7a6a55;
+      font-size: 13px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      line-height: 1.3;
+    }
+
+    .stat-card.xp .stat-label {
+      color: #8a7400;
+    }
+
+    .stat-value {
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1.1;
+      color: #ea6b00;
+    }
+
+    .stat-card.xp .stat-value {
+      color: #d49b00;
+    }
+
+    .stat-unit {
+      font-size: 16px;
+      font-weight: 800;
+      margin-left: 4px;
+      color: inherit;
+      opacity: 0.9;
+    }
+
+    .history-section {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 2px dashed #ececec;
+    }
+
+    .history-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 10px;
+    }
+
+    .history-card {
+      border: 2px solid #ececec;
+      border-radius: 16px;
+      padding: 10px 6px;
+      text-align: center;
+      background: #f8f8f8;
+      min-width: 0;
+    }
+
+    .history-card.done {
+      background: #f1fbe7;
+      border-color: #bfe48f;
+    }
+
+    .history-card.missed {
+      background: #f7f7f7;
+      border-color: #e3e3e3;
+      color: #9a9a9a;
+    }
+
+    .history-card.today {
+      box-shadow: inset 0 0 0 2px #b9e986;
+    }
+
+    .history-day {
+      font-size: 11px;
+      font-weight: 800;
+      color: #7a7a7a;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      margin-bottom: 4px;
+    }
+
+    .history-card.done .history-day {
+      color: #5f8f2f;
+    }
+
+    .history-date {
+      font-size: 16px;
+      font-weight: 900;
+      color: #5a5a5a;
+      line-height: 1.1;
+      margin-bottom: 6px;
+    }
+
+    .history-card.done .history-date {
+      color: #3f7f00;
+    }
+
+    .history-card.missed .history-date {
+      color: #9a9a9a;
+    }
+
+    .history-status {
+      width: 28px;
+      height: 28px;
+      margin: 0 auto;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 900;
+      border: 2px solid transparent;
+    }
+
+    .history-card.done .history-status {
+      background: #58cc02;
+      color: #ffffff;
+      border-color: #46a302;
+      box-shadow: 0 2px 0 rgba(70,163,2,0.25);
+    }
+
+    .history-card.missed .history-status {
+      background: #ededed;
+      color: #9a9a9a;
+      border-color: #d7d7d7;
+    }
+
+    .history-legend {
+      margin: 10px 2px 0;
+      font-size: 12px;
+      color: #8a8a8a;
+      font-weight: 700;
+    }
+
+    .footer-note {
+      margin: 18px 4px 0;
+      color: #8a8a8a;
+      font-size: 13px;
+      text-align: center;
+      font-weight: 700;
+    }
+
+    /* Confetti */
+    .confetti {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 20;
+    }
+
+    .confetti-piece {
+      position: absolute;
+      top: 55%;
+      left: 50%;
+      width: 12px;
+      height: 18px;
+      border-radius: 4px;
+      opacity: 0;
+      transform: translate(-50%, -50%) scale(0.6);
+    }
+
+    .confetti.show .confetti-piece {
+      animation: confetti-burst 700ms ease-out forwards;
+    }
+
+    .confetti-piece:nth-child(1)  { background: #58cc02; --x: -180px; --y: -220px; --r: -40deg; animation-delay: 0ms; }
+    .confetti-piece:nth-child(2)  { background: #ffc800; --x: -120px; --y: -260px; --r: 30deg;  animation-delay: 10ms; }
+    .confetti-piece:nth-child(3)  { background: #1cb0f6; --x: -40px;  --y: -280px; --r: -20deg; animation-delay: 20ms; }
+    .confetti-piece:nth-child(4)  { background: #ff4b4b; --x: 40px;   --y: -270px; --r: 50deg;  animation-delay: 0ms; }
+    .confetti-piece:nth-child(5)  { background: #ce82ff; --x: 120px;  --y: -240px; --r: -35deg; animation-delay: 15ms; }
+    .confetti-piece:nth-child(6)  { background: #58cc02; --x: 180px;  --y: -200px; --r: 25deg;  animation-delay: 25ms; }
+    .confetti-piece:nth-child(7)  { background: #ffc800; --x: -200px; --y: -120px; --r: 60deg;  animation-delay: 30ms; }
+    .confetti-piece:nth-child(8)  { background: #ff9600; --x: -140px; --y: -90px;  --r: -50deg; animation-delay: 5ms; }
+    .confetti-piece:nth-child(9)  { background: #1cb0f6; --x: 140px;  --y: -100px; --r: 40deg;  animation-delay: 10ms; }
+    .confetti-piece:nth-child(10) { background: #ff4b4b; --x: 210px;  --y: -130px; --r: -25deg; animation-delay: 20ms; }
+    .confetti-piece:nth-child(11) { background: #ce82ff; --x: -80px;  --y: -170px; --r: 15deg;  animation-delay: 35ms; }
+    .confetti-piece:nth-child(12) { background: #58cc02; --x: 80px;   --y: -180px; --r: -60deg; animation-delay: 5ms; }
+
+    @keyframes confetti-burst {
+      0% {
+        opacity: 0;
+        transform: translate(-50%, -50%) scale(0.4) rotate(0deg);
+      }
+      15% {
+        opacity: 1;
+      }
+      100% {
+        opacity: 0;
+        transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) scale(1) rotate(var(--r));
+      }
+    }
+
+    @media (max-width: 560px) {
+      body { padding: 14px; }
+      .app { padding: 18px; border-radius: 24px; }
+      .brand-row { align-items: flex-start; flex-direction: column; }
+      .date-pill { align-self: flex-start; }
+      h1 { font-size: 26px; }
+      .workout-card { padding: 12px 12px; gap: 12px; }
+      .workout-icon { width: 52px; height: 52px; font-size: 26px; }
+      .workout-number { font-size: 28px; }
+      .btn-complete { font-size: 18px; padding: 16px 18px; }
+      .stats { grid-template-columns: 1fr; }
+      .stat-value { font-size: 28px; }
+      .history-grid { gap: 6px; }
+      .history-card { padding: 8px 4px; border-radius: 12px; }
+      .history-day { font-size: 10px; }
+      .history-date { font-size: 14px; }
+      .history-status { width: 24px; height: 24px; font-size: 12px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="top">
+      <div class="brand-row">
+        <div class="brand">
+          <div class="mascot" aria-hidden="true">💪</div>
+          <div>
+            <h1>Olahraga Harian</h1>
+            <p class="subtitle">Misi kecil hari ini, menang besar besok.</p>
+          </div>
+        </div>
+        <div class="date-pill">📅 {{ today }}</div>
+      </div>
+
+      <div class="progress-card" aria-label="Progres hari ini">
+        <div class="progress-header">
+          <div class="progress-label">
+            <span aria-hidden="true">🎯</span>
+            <span>Progres hari ini</span>
+          </div>
+          <div class="progress-percent">{{ 100 if done_today else 0 }}%</div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ 100 if done_today else 0 }}">
+          <div class="progress-fill"></div>
+        </div>
+        <p class="progress-hint">
+          {% if done_today %}
+            Semua target hari ini sudah selesai. Mantap!
+          {% else %}
+            Selesaikan latihan hari ini untuk mengisi progres sampai 100%.
+          {% endif %}
+        </p>
+      </div>
+    </div>
+
+    <p class="section-title">Latihan hari ini</p>
+    <ul class="workout-list">
+      {% for item in workout %}
+        {% set parts = item.split(' ', 1) %}
+        {% set amount = parts[0] if parts|length > 0 else item %}
+        {% set name = parts[1] if parts|length > 1 else '' %}
+        {% set lower_item = item|lower %}
+        {% if 'squat' in lower_item %}
+          {% set icon = '🦵' %}
+          {% set icon_class = 'squat' %}
+        {% elif 'push' in lower_item %}
+          {% set icon = '🙌' %}
+          {% set icon_class = 'pushup' %}
+        {% elif 'plank' in lower_item %}
+          {% set icon = '🧘' %}
+          {% set icon_class = 'plank' %}
+        {% elif 'jumping' in lower_item %}
+          {% set icon = '🤸' %}
+          {% set icon_class = 'jumping' %}
+        {% elif 'lunge' in lower_item %}
+          {% set icon = '🏋️' %}
+          {% set icon_class = 'lunges' %}
+        {% elif 'sit' in lower_item %}
+          {% set icon = '🔥' %}
+          {% set icon_class = 'situp' %}
+        {% elif 'burpee' in lower_item %}
+          {% set icon = '⚡' %}
+          {% set icon_class = 'burpee' %}
+        {% elif 'stretch' in lower_item %}
+          {% set icon = '🌿' %}
+          {% set icon_class = 'stretching' %}
+        {% else %}
+          {% set icon = '🏃' %}
+          {% set icon_class = 'default' %}
+        {% endif %}
+        <li class="workout-card">
+          <div class="workout-icon {{ icon_class }}" aria-hidden="true">{{ icon }}</div>
+          <div class="workout-info">
+            <p class="workout-name">{{ name if name else item }}</p>
+            <p class="workout-meta">Target hari ini</p>
+          </div>
+          <div class="workout-amount">
+            <span class="workout-number">{{ amount }}</span>
+            <span class="workout-unit">{% if 'detik' in lower_item or 'menit' in lower_item %}waktu{% else %}kali{% endif %}</span>
+          </div>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="action-area">
+      {% if done_today %}
+        <div class="done-card">
+          ✅ Selesai! Kamu sudah olahraga hari ini.
+          <span class="done-sub">+10 XP masuk ke akun petualanganmu.</span>
+        </div>
+      {% else %}
+        <form class="complete-form" id="complete-form" action="{{ url_for('complete') }}" method="post">
+          <button class="btn-complete" id="complete-btn" type="submit">Selesai!</button>
+        </form>
+      {% endif %}
+    </div>
+
+    <div class="stats">
+      <div class="stat-card streak">
+        <div class="stat-top">
+          <div class="stat-icon" aria-hidden="true">🔥</div>
+          <div class="stat-label">Streak</div>
+        </div>
+        <div class="stat-value">{{ streak }}<span class="stat-unit">hari</span></div>
+      </div>
+
+      <div class="stat-card xp">
+        <div class="stat-top">
+          <div class="stat-icon" aria-hidden="true">⭐</div>
+          <div class="stat-label">Total XP</div>
+        </div>
+        <div class="stat-value">{{ total_xp }}<span class="stat-unit">XP</span></div>
+      </div>
+    </div>
+
+    <div class="history-section">
+      <p class="section-title">7 hari terakhir</p>
+      <div class="history-grid" aria-label="Riwayat 7 hari terakhir">
+        {% for day in history_days %}
+          <div class="history-card {{ 'done' if day.done else 'missed' }} {{ 'today' if day.is_today else '' }}">
+            <div class="history-day">{{ day.label }}</div>
+            <div class="history-date">{{ day.day_num }}</div>
+            <div class="history-status" aria-label="{{ 'Selesai' if day.done else 'Belum selesai' }}">
+              {% if day.done %}✓{% else %}–{% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+      <p class="history-legend">Hijau = selesai, abu-abu = belum selesai.</p>
+    </div>
+
+    <p class="footer-note">Tekan tombol selesai setelah latihan untuk menjaga streak-mu tetap menyala.</p>
+  </main>
+
+  <div class="confetti" id="confetti" aria-hidden="true">
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+    <span class="confetti-piece"></span>
+  </div>
+
+  <script>
+    (function () {
+      var form = document.getElementById('complete-form');
+      var confetti = document.getElementById('confetti');
+      var btn = document.getElementById('complete-btn');
+      if (!form) return;
+
+      form.addEventListener('submit', function (e) {
+        if (form.dataset.submitting === 'true') return;
+        e.preventDefault();
+        form.dataset.submitting = 'true';
+        if (btn) btn.classList.add('pop');
+        if (confetti) {
+          confetti.classList.remove('show');
+          // Force reflow so the animation can replay reliably.
+          void confetti.offsetWidth;
+          confetti.classList.add('show');
+        }
+        setTimeout(function () {
+          form.submit();
+        }, 450);
+      });
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function (err) {
+          console.warn('Service worker registration failed:', err);
+        });
+      });
+    }
+  </script>
+</body>
+</html>
