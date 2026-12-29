@@ -1,2 +1,5 @@
 flask
 gunicorn
+# Turso via HTTP API (/v2/pipeline) memakai stdlib urllib; requests disertakan sebagai
+# dependensi opsional sesuai panduan Turso HTTP API (tidak dipakai langsung oleh app.py).
+requests
