@@ -1,9 +1,10 @@
-const CACHE_NAME = 'olahraga-harian-v1';
+const CACHE_NAME = 'olahraga-harian-v5';
 const APP_SHELL = [
   '/',
   '/static/manifest.json',
   '/static/icon-192.png',
-  '/static/icon-512.png'
+  '/static/icon-512.png',
+  '/static/kagzi.lottie'
 ];
 
 self.addEventListener('install', (event) => {
