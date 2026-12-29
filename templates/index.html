@@ -910,6 +910,9 @@
     .debug-reset:hover { transform: scale(1.04); background: rgba(255, 255, 255, 0.14); }
     .debug-reset:active { transform: scale(0.94); }
     .debug-reset:focus-visible { outline: 2px solid var(--neon); outline-offset: 2px; }
+    .debug-reset.pmo { bottom: 114px; border-color: rgba(167, 139, 250, 0.35); color: #DDD6FE; }
+    .debug-reset.pmo:hover { border-color: rgba(167, 139, 250, 0.6); }
+    .debug-reset.pmo:focus-visible { outline-color: var(--purple); }
 
     /* Mascot Kagzi (draggable, bottom-right) */
     .mascot-dock {
@@ -1794,8 +1797,11 @@
   </div>
 
   <button class="sound-toggle" id="sound-toggle" type="button" aria-label="Matikan suara" aria-pressed="false" title="Suara aktif">🔊</button>
+  <form id="reset-pmo-form" action="{{ url_for('reset_pmo_today') }}" method="post">
+    <button class="debug-reset pmo" id="reset-pmo-btn" type="submit" title="Hapus catatan Stop PMO hari ini saja">🌿 Reset PMO</button>
+  </form>
   <form id="reset-form" action="{{ url_for('reset_today') }}" method="post">
-    <button class="debug-reset" id="reset-today-btn" type="submit" title="Debug: hapus completion hari ini">🧹 Reset hari ini</button>
+    <button class="debug-reset" id="reset-today-btn" type="submit" title="Hapus completion olahraga hari ini saja">💪 Reset Olahraga</button>
   </form>
 
   <div class="mascot-dock" id="mascot-dock">
@@ -2342,8 +2348,29 @@
         });
       }
 
+      // "beep": nada pendek bergaya chiptune (square/triangle), untuk sesi terpandu.
+      function playBeep(pitch, duration, wave) {
+        if (muted) return;
+        var ctx = ensureAudio();
+        if (!ctx) return;
+        var freq = pitch || 660;
+        var dur = duration || 0.09;
+        var t0 = ctx.currentTime;
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = wave || 'triangle';
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.0001, t0);
+        gain.gain.exponentialRampToValueAtTime(0.22, t0 + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+        osc.connect(gain).connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + dur + 0.02);
+      }
+
       window.__playPop = playPop;
       window.__playChime = playChime;
+      window.__playBeep = playBeep;
 
       if (toggle) {
         toggle.addEventListener('click', function () {
@@ -2447,18 +2474,6 @@
         prefs[k] = val || DEFAULTS[k];
       });
 
-      var timers = new Map(); // li element -> { interval, remaining, label }
-
-      function stopTimer(li) {
-        var t = timers.get(li);
-        if (t && t.interval) clearInterval(t.interval);
-        timers.delete(li);
-      }
-      function stopAllTimers() {
-        timers.forEach(function (t) { if (t.interval) clearInterval(t.interval); });
-        timers.clear();
-      }
-
       function iconFor(name) {
         var n = (name || '').toLowerCase();
         if (n.indexOf('squat') !== -1) return ['🦵', 'squat'];
@@ -2472,76 +2487,229 @@
         return ['🏃', 'default'];
       }
 
-      function parseTimerSeconds(item) {
-        // Gunakan durasi latihan bila tersedia, dibatasi 15–90 detik agar praktis.
-        var dur = (item.duration || '').toLowerCase();
-        var m = dur.match(/(\d+)\s*(detik|menit)/);
-        var secs = 45;
-        if (m) {
-          secs = parseInt(m[1], 10) * (m[2] === 'menit' ? 60 : 1);
+      // --- Sesi latihan terpandu ---
+      var GUIDES = {
+        squat: {
+          label: 'Squat',
+          rhythm: ['Turun...', 'Naik...'],
+          step: ['Jaga tumit menempel, dorong lutut keluar', 'Dorong pinggul ke atas, dada tegak']
+        },
+        pushup: {
+          label: 'Push-up',
+          rhythm: ['Turun...', 'Naik...'],
+          step: ['Siku ~45°, tubuh lurus', 'Dorong lantai sampai lengan lurus']
+        },
+        lunges: {
+          label: 'Lunges',
+          rhythm: ['Turun...', 'Naik...'],
+          step: ['Langkah panjang, lutut belakang turun', 'Tolak tumit depan kembali berdiri']
+        },
+        situp: {
+          label: 'Sit-up',
+          rhythm: ['Turun...', 'Naik...'],
+          step: ['Punggung bawah menempel lantai', 'Angkat bahu ke arah lutut, buang napas']
+        },
+        plank: { label: 'Plank', rhythm: null, step: 'Tahan tubuh lurus dari kepala ke tumit, napas teratur' },
+        burpee: {
+          label: 'Burpee',
+          rhythm: ['Jongkok + plank...', 'Lompat...'],
+          step: ['Turun ke squat, tangan ke lantai, tendang kaki', 'Kembali berdiri lalu lompat ringan']
+        },
+        jumping: {
+          label: 'Jumping Jack',
+          rhythm: ['Buka...', 'Tutup...'],
+          step: ['Lompat, kaki & tangan terbuka lebar', 'Lompat kembali, kaki rapat, tangan turun']
+        },
+        stretching: {
+          label: 'Stretching',
+          rhythm: null,
+          step: 'Tarik napas perlahan, regang daerah kaki dan bahu, tahan nyaman'
         }
-        return Math.min(90, Math.max(15, secs));
+      };
+
+      function beep(pitch, dur, wave) {
+        if (window.__playBeep) window.__playBeep(pitch, dur, wave);
       }
 
-      function formatReps(amount) {
-        var str = String(amount || '').trim();
-        var m = str.match(/^(\d+)$/);
-        if (m) return m[1] + 'x';
-        if (/detik|menit/.test(str)) return 'tahan ' + str;
-        return str || '1x';
+      function guideFor(name) {
+        var n = (name || '').toLowerCase();
+        if (n.indexOf('squat') !== -1) return GUIDES.squat;
+        if (n.indexOf('push') !== -1) return GUIDES.pushup;
+        if (n.indexOf('lunge') !== -1) return GUIDES.lunges;
+        if (n.indexOf('sit') !== -1) return GUIDES.situp;
+        if (n.indexOf('plank') !== -1) return GUIDES.plank;
+        if (n.indexOf('burpee') !== -1) return GUIDES.burpee;
+        if (n.indexOf('jumping') !== -1) return GUIDES.jumping;
+        if (n.indexOf('stretch') !== -1) return GUIDES.stretching;
+        return GUIDES.squat;
+      }
+
+      // Jumlah set & target per level (Pemula lebih ringan).
+      function sessionPlan(item, level) {
+        var guide = guideFor(item.name);
+        var isHold = !guide.rhythm; // plank / stretching dihitung detik
+        var secs = 20;
+        var reps = 8;
+        var m = String(item.amount || '').match(/(\d+)/);
+        if (m) {
+          var val = parseInt(m[1], 10);
+          if (isHold) {
+            var hold = level === 'Pemula' ? 30 : (level === 'Menengah' ? 60 : 90);
+            secs = Math.min(hold, Math.max(15, val));
+          } else {
+            var cap = level === 'Pemula' ? 10 : (level === 'Menengah' ? 20 : 30);
+            reps = Math.min(cap, Math.max(1, val));
+          }
+        } else if (isHold) {
+          secs = level === 'Pemula' ? 25 : (level === 'Menengah' ? 60 : 90);
+        }
+        var totalSets = level === 'Pemula' ? 2 : 3;
+        var beat = 2; // 2 detik turun, 2 detik naik
+        var setSeconds = isHold ? secs : reps * beat;
+        return {
+          guide: guide, isHold: isHold, secs: secs, reps: reps,
+          totalSets: totalSets, beat: beat, setSeconds: setSeconds
+        };
+      }
+
+      var timers = new Map(); // li -> { interval, tick }
+
+      function stopTimer(li) {
+        var t = timers.get(li);
+        if (t && t.interval) clearInterval(t.interval);
+        timers.delete(li);
+      }
+      function stopAllTimers() {
+        timers.forEach(function (t) { if (t.interval) clearInterval(t.interval); });
+        timers.clear();
       }
 
       function attachTimer(li, item, startBtn, panel, countEl, setEl, subEl, stopBtn) {
-        var duration = parseTimerSeconds(item);
-        var totalSets = 3;
-        var reps = formatReps(item.amount);
-
         startBtn.addEventListener('click', function () {
           if (timers.has(li)) return;
-          var state = { remaining: duration, set: 1, interval: null };
+          var plan = sessionPlan(item, prefs.level);
+          var state = { interval: null, tick: 0 };
           timers.set(li, state);
-
-          function render() {
-            countEl.textContent = state.remaining + ' dtk';
-            setEl.textContent = 'Set ' + state.set + '/' + totalSets + ': ' + reps;
-          }
-          function finishSet() {
-            if (window.__playChime) window.__playChime();
-            if (state.set < totalSets) {
-              state.set += 1;
-              state.remaining = duration;
-              subEl.textContent = 'Set selesai! Istirahat sebentar, lanjut set berikutnya.';
-              render();
-            } else {
-              if (state.interval) clearInterval(state.interval);
-              state.interval = null;
-              countEl.textContent = '✓';
-              setEl.textContent = 'Selesai! ' + totalSets + ' set ' + reps;
-              subEl.textContent = 'Bagus! Lanjut latihan berikutnya atau tekan SELESAI.';
-              startBtn.textContent = '↻ Ulangi Timer';
-              startBtn.classList.remove('running');
-              li.classList.add('timer-done');
-              timers.delete(li);
-            }
-          }
 
           li.classList.remove('timer-done');
           panel.classList.add('active');
           startBtn.classList.add('running');
-          startBtn.textContent = 'Timer berjalan…';
-          subEl.textContent = 'Ikuti panduan set di bawah, tarik napas teratur.';
-          render();
+          startBtn.textContent = 'Sesi berjalan…';
 
-          state.interval = setInterval(function () {
-            state.remaining -= 1;
-            if (state.remaining <= 0) {
-              state.remaining = 0;
-              render();
-              finishSet();
+          function show(title, detail, hint, countText) {
+            setEl.textContent = title;
+            subEl.textContent = hint || detail || '';
+            countEl.textContent = countText;
+          }
+
+          function done() {
+            clearInterval(state.interval);
+            state.interval = null;
+            timers.delete(li);
+            beep(880, 0.16, 'triangle');
+            setTimeout(function () { beep(1174, 0.22, 'triangle'); }, 140);
+            show('Kerja bagus!', 'Sesi selesai', 'Sekarang kamu bisa menekan SELESAI! 🌿', '✓');
+            startBtn.textContent = '↻ Ulangi Sesi';
+            startBtn.classList.remove('running');
+            li.classList.add('timer-done');
+            if (window.__playChime) window.__playChime();
+          }
+
+          // Fase: persiapan 5 detik -> Set 1..N dengan jeda 30 detik antar set -> selesai.
+          var PREP = 5;
+          var REST = 30;
+          var setIndex = 1;
+          var phase = 'prep';
+          var phaseTick = 0;
+
+          function enterPrep() {
+            phase = 'prep';
+            phaseTick = PREP;
+            show('Bersiap...', plan.guide.label, 'Tarik napas, posisikan tubuh dengan nyaman', phaseTick + '');
+            beep(523, 0.08, 'square');
+          }
+          function enterSet() {
+            phase = 'set';
+            phaseTick = 0;
+            beep(784, 0.12, 'triangle');
+          }
+          function enterRest() {
+            phase = 'rest';
+            phaseTick = REST;
+            show('Istirahat ' + REST + ' detik', 'Set ' + setIndex + '/' + plan.totalSets + ' selesai',
+              'Minum air, tarik napas pelan', phaseTick + ' dtk');
+            beep(440, 0.18, 'triangle');
+          }
+
+          function stepSet() {
+            var t = phaseTick;
+            var title = 'Set ' + setIndex + '/' + plan.totalSets;
+            var hint = '';
+            var count = '';
+            if (plan.isHold) {
+              // Plank / stretching: hitung detik 1..N
+              var elapsed = t + 1;
+              title += ' · Tahan ' + plan.secs + ' detik';
+              count = elapsed + '/' + plan.secs;
+              hint = plan.guide.step;
+              if (t < plan.secs) {
+                if (t % 5 === 0) beep(660 + (t % 2 ? 80 : 0), 0.07, 'triangle');
+              }
+              if (t + 1 >= plan.secs) return true;
             } else {
-              render();
+              // Ritme gerakan: 2 detik turun, 2 detik naik per repetisi
+              var rep = Math.floor(t / (plan.beat * 2)) + 1;
+              var half = Math.floor((t % (plan.beat * 2)) / plan.beat);
+              var word = plan.guide.rhythm[half];
+              title += ' · ' + rep + '/' + plan.reps + 'x';
+              count = word;
+              hint = plan.guide.step[half];
+              if (t % plan.beat === 0) {
+                beep(half === 0 ? 523 : 784, 0.09, half === 0 ? 'square' : 'triangle');
+              }
+              if (rep >= plan.reps) return true;
             }
-          }, 1000);
+            show(title, '', hint, count);
+            return false;
+          }
+
+          function tick() {
+            state.tick += 1;
+            if (phase === 'prep') {
+              phaseTick -= 1;
+              if (phaseTick > 0) {
+                show('Bersiap...', plan.guide.label, 'Tarik napas, posisikan tubuh dengan nyaman', phaseTick + '');
+                beep(523 + (PREP - phaseTick) * 40, 0.07, 'square');
+              } else {
+                enterSet();
+                stepSet();
+              }
+            } else if (phase === 'set') {
+              phaseTick += 1;
+              var finished = stepSet();
+              if (finished) {
+                if (setIndex < plan.totalSets) {
+                  enterRest();
+                } else {
+                  done();
+                }
+              }
+            } else if (phase === 'rest') {
+              phaseTick -= 1;
+              if (phaseTick > 0) {
+                show('Istirahat ' + REST + ' detik', 'Lanjut Set ' + (setIndex + 1) + '/' + plan.totalSets,
+                  'Minum air, tarik napas pelan', phaseTick + ' dtk');
+                if (phaseTick % 10 === 0) beep(392, 0.12, 'triangle');
+              } else {
+                setIndex += 1;
+                enterSet();
+                stepSet();
+              }
+            }
+          }
+
+          enterPrep();
+          state.interval = setInterval(tick, 1000);
         });
 
         stopBtn.addEventListener('click', function () {
@@ -2571,7 +2739,7 @@
             '<span class="workout-number">' + item.amount + '</span>' +
             '<span class="workout-unit">' + (item.amount.indexOf('detik') !== -1 || item.amount.indexOf('menit') !== -1 ? 'waktu' : 'kali') + '</span>' +
             '</div>' +
-            '<button type="button" class="timer-btn">⏱ Mulai Timer</button>' +
+            '<button type="button" class="timer-btn">⏱ Mulai Sesi</button>' +
             '<div class="timer-panel">' +
             '<span class="timer-count">0 dtk</span>' +
             '<div class="timer-guide"><p class="timer-set"></p><p class="timer-sub"></p></div>' +
@@ -2600,7 +2768,7 @@
         fetch('/api/workout?' + params.toString())
           .then(function (r) { return r.json(); })
           .then(renderWorkouts)
-          .catch(function () {});
+          .catch(function (err) { console.warn('Workout render failed:', err); });
       }
 
       function wireGroup(attr, key) {

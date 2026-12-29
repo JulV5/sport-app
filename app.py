@@ -200,13 +200,13 @@ def init_db():
 # Setiap hari punya 2-3 olahraga, masing-masing dengan estimasi durasi.
 WORKOUT_LEVELS = {
     "Pemula": {
-        0: [("20", "Squat", "15 menit"), ("10", "Push-up", "12 menit"), ("5", "Jumping Jack", "8 menit")],
-        1: [("45 detik", "Plank", "30 detik"), ("15", "Sit-up", "12 menit")],
-        2: [("30", "Jumping Jack", "10 menit"), ("20", "Lunges", "15 menit")],
-        3: [("20", "Sit-up", "12 menit"), ("15", "Burpee", "10 menit")],
-        4: [("5 menit", "Stretching", "5 menit"), ("45 detik", "Plank", "30 detik")],
-        5: [("20", "Lunges", "15 menit"), ("15", "Sit-up", "12 menit")],
-        6: [("5 menit", "Stretching", "5 menit"), ("30", "Jumping Jack", "10 menit")],
+        0: [("10", "Squat", "15 menit"), ("10", "Push-up", "12 menit"), ("5", "Jumping Jack", "8 menit")],
+        1: [("25 detik", "Plank", "30 detik"), ("10", "Sit-up", "12 menit")],
+        2: [("10", "Jumping Jack", "10 menit"), ("10", "Lunges", "15 menit")],
+        3: [("10", "Sit-up", "12 menit"), ("5", "Burpee", "10 menit")],
+        4: [("5 menit", "Stretching", "5 menit"), ("25 detik", "Plank", "30 detik")],
+        5: [("10", "Lunges", "15 menit"), ("10", "Sit-up", "12 menit")],
+        6: [("5 menit", "Stretching", "5 menit"), ("10", "Jumping Jack", "10 menit")],
     },
     "Menengah": {
         0: [("40", "Squat", "30 menit"), ("20", "Push-up", "24 menit"), ("10", "Jumping Jack", "16 menit")],
@@ -477,6 +477,19 @@ def complete():
         )
         conn.commit()
     return redirect(url_for("index"))
+
+
+@app.post("/reset-pmo-today")
+def reset_pmo_today():
+    # Reset Stop PMO untuk hari ini saja; tidak menyentuh completions olahraga.
+    today_str = date.today().isoformat()
+    with get_db() as conn:
+        conn.execute(
+            "DELETE FROM clean_days WHERE tanggal = ?",
+            (today_str,),
+        )
+        conn.commit()
+    return redirect(url_for("index") + "#stop-pmo")
 
 
 @app.post("/clean-mark")
