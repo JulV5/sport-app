@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Developer - Olahraga Harian</title>
+</head>
+<body>
+  <h1>Developer</h1>
+  <p>Halaman ini hanya bisa diakses lewat URL langsung. Tidak ada link di navigasi utama.</p>
+
+  <h2>Aksi debug</h2>
+  <form method="post" action="/reset-today" data-confirm="Hapus completion hari ini? Operasi ini hanya untuk testing.">
+    <button type="submit">Reset hari ini</button>
+  </form>
+  <br>
+  <form method="post" action="/reset-all" data-confirm="Hapus semua completion? Tindakan ini tidak bisa dibatalkan.">
+    <button type="submit">Reset semua data</button>
+  </form>
+  <br>
+  <form method="post" action="/seed" data-confirm="Isi data dummy 7 hari terakhir untuk testing?">
+    <button type="submit">Seed data 7 hari</button>
+  </form>
+  <br>
+  <a href="/download-db"><button type="button">Download database</button></a>
+
+  <h2>Data completions (read-only)</h2>
+  <table border="1" cellpadding="4" style="border-collapse: collapse;">
+    <thead>
+      <tr><th>Tanggal</th></tr>
+    </thead>
+    <tbody>
+      {% for row in completions %}
+      <tr><td>{{ row.completed_date }}</td></tr>
+      {% else %}
+      <tr><td colspan="1">Tidak ada completion.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <h2>Info</h2>
+  <p>Versi app: {{ version }}</p>
+  <p>Database: {{ db_path }}</p>
+  <p>Jumlah completion: {{ completions|length }}</p>
+
+  <script>
+    document.querySelectorAll('form[data-confirm]').forEach(function (f) {
+      f.addEventListener('submit', function (e) {
+        if (!window.confirm(f.getAttribute('data-confirm'))) {
+          e.preventDefault();
+        }
+      });
+    });
+  </script>
+</body>
+</html>
